@@ -25,7 +25,7 @@ export function Topbar({ onOpenSettings }: { onOpenSettings: () => void }) {
 
   return (
     <header
-      className="relative z-30 flex items-center px-3 bg-frame shrink-0"
+      className="sticky top-0 z-30 flex items-center px-3 bg-frame shrink-0"
       style={{ height: "calc(52px + env(safe-area-inset-top))", paddingTop: "env(safe-area-inset-top)" }}
     >
       <div className="flex-1 flex items-center gap-1.5 min-w-0">
