@@ -753,6 +753,39 @@ function probeDefaultModel() {
   child.on("error", () => clearTimeout(timer));
 }
 probeDefaultModel();
+// Picker names and descriptions straight from the CLI, so a new model release needs no
+// code change. The SDK `initialize` control request lists the models (alias → resolved id,
+// display name, description) without starting a turn: zero tokens, no transcript. Re-read
+// every 6h because the CLI auto-updates itself in the background.
+const PICKER_ALIASES = ["fable", "opus", "sonnet", "haiku"];
+let MODEL_CATALOG = null;
+function probeModelCatalog() {
+  let child;
+  try { child = spawn(CLAUDE_BIN, ["--input-format", "stream-json", "--output-format", "stream-json", "--verbose"], { cwd: os.tmpdir(), env: childEnv() }); } catch { return; }
+  const timer = setTimeout(() => { try { child.kill("SIGKILL"); } catch {} }, 20000);
+  try { child.stdin.write(JSON.stringify({ type: "control_request", request_id: "catalog", request: { subtype: "initialize" } }) + "\n"); } catch {}
+  let buf = "";
+  child.stdout.on("data", (d) => {
+    buf += d.toString();
+    let nl;
+    while ((nl = buf.indexOf("\n")) >= 0) {
+      const line = buf.slice(0, nl); buf = buf.slice(nl + 1);
+      let e; try { e = JSON.parse(line); } catch { continue; }
+      if (e.type !== "control_response") continue;
+      const models = (e.response && e.response.response && e.response.response.models) || [];
+      const list = models.filter((m) => PICKER_ALIASES.includes(m.value))
+        .map((m) => ({ alias: m.value, id: m.resolvedModel, label: m.displayName, desc: m.description }));
+      if (list.length) MODEL_CATALOG = list;
+      clearTimeout(timer);
+      try { child.stdin.end(); } catch {}
+      try { child.kill("SIGTERM"); } catch {}
+      return;
+    }
+  });
+  child.on("error", () => clearTimeout(timer));
+}
+probeModelCatalog();
+setInterval(probeModelCatalog, 6 * 60 * 60 * 1000).unref();
 // Transient like status (never in the replay log) - reconnecting clients get the
 // current values via the history frame.
 function modelPayload(c) {
@@ -1920,7 +1953,7 @@ app.delete("/api/sessions", (req, res) => {
   res.json({ ok: true });
 });
 
-const configPayload = () => ({ defaultLaunch: defaultLaunch(), defaultModel: defaultModel(), defaultEffort: defaultEffort(), model: userDefaults().model });
+const configPayload = () => ({ defaultLaunch: defaultLaunch(), defaultModel: defaultModel(), defaultEffort: defaultEffort(), model: userDefaults().model, models: MODEL_CATALOG });
 app.get("/api/config", (req, res) => { if (!authed(req)) return res.sendStatus(401); res.json(configPayload()); });
 app.post("/api/config", (req, res) => {
   if (!authed(req)) return res.sendStatus(401);

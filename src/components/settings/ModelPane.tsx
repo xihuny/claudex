@@ -9,7 +9,8 @@ import { Check } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { Card, Note, Toggle } from "@/components/settings/parts";
-import { MODEL_CHOICES, EFFORT_CHOICES, EFFORT_HINT, effortNote, modelFamily, modelLabelFor } from "@/lib/models";
+import { EFFORT_CHOICES, EFFORT_HINT, effortNote, modelFamily, modelLabelFor } from "@/lib/models";
+import { useStore } from "@/store/store";
 import { cn } from "@/lib/utils";
 
 interface Config {
@@ -41,6 +42,7 @@ function Option({ label, desc, note, on, onClick }: {
 
 export function ModelPane() {
   const [cfg, setCfg] = useState<Config | null>(null);
+  const choices = useStore((s) => s.modelChoices);
 
   useEffect(() => { (async () => { try { setCfg(await api<Config>("GET", "/api/config")); } catch {} })(); }, []);
 
@@ -52,11 +54,11 @@ export function ModelPane() {
   const picked = cfg?.defaultModel || "";
   const fam = modelFamily(picked);
   const oneM = picked.includes("[1m]");
-  const famOneM = MODEL_CHOICES.find((m) => m.family === fam)?.oneM ?? false;
+  const famOneM = choices.find((m) => m.family === fam)?.oneM ?? false;
 
   const pickModel = (alias: string | null) => {
     if (!alias) return save({ defaultModel: "" });
-    const supports = MODEL_CHOICES.find((m) => m.alias === alias)?.oneM;
+    const supports = choices.find((m) => m.alias === alias)?.oneM;
     save({ defaultModel: supports && oneM ? alias + "[1m]" : alias });
   };
 
@@ -69,7 +71,7 @@ export function ModelPane() {
           on={!picked}
           onClick={() => pickModel(null)}
         />
-        {MODEL_CHOICES.map((m) => (
+        {choices.map((m) => (
           <Option
             key={m.alias}
             label={m.label}

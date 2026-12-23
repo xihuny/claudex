@@ -9,7 +9,7 @@ import { api, uploadImage, uploadUrl, fsFileUrl } from "@/lib/api";
 import { Lightbox } from "@/components/ui/Lightbox";
 import { cn } from "@/lib/utils";
 import { useDictation } from "@/lib/dictation";
-import { MODEL_CHOICES, EFFORT_CHOICES, EFFORT_HINT, ADVISOR_CHOICES, ADVISOR_HINT, effortNote, modelFamily, modelLabelFor, effortLabel } from "@/lib/models";
+import { EFFORT_CHOICES, EFFORT_HINT, ADVISOR_CHOICES, ADVISOR_HINT, effortNote, modelFamily, modelLabelFor, effortLabel } from "@/lib/models";
 import {
   mountChat, enqueueChat, sendBash, stopBash, stopChat, subscribeChat, chatQueue, removeQueued, answerChat,
   chatItems, chatRunning, chatStatus, chatBg, chatSince, chatHydrated, chatConnected, clearChat, chatModel, chatGoal,
@@ -103,6 +103,7 @@ function ModelPill({ slug }: { slug: string }) {
     if (ev.pointerType === "mouse" && side !== null) { setEffortOpen(false); setAdvisorOpen(false); }
   };
   const info = chatModel(slug);
+  const choices = useStore((s) => s.modelChoices);
   // Prefer the pick for the family - the raw id lags one turn behind a switch.
   const src = info.chosen || info.id || info.def;
   const fam = modelFamily(src);
@@ -111,7 +112,7 @@ function ModelPill({ slug }: { slug: string }) {
   const oneM = info.window >= 1_000_000;
   const pick = (text: string) => { enqueueChat(slug, text); setOpen(false); setEffortOpen(false); setAdvisorOpen(false); };
   // No pick means the model's own default, so mark and name that level.
-  const defEffort = MODEL_CHOICES.find((m) => m.family === fam)?.defEffort;
+  const defEffort = choices.find((m) => m.family === fam)?.defEffort;
   const effort = info.effort || defEffort;
   // Items sit on bg-panel in the flyout, on a tinted inset when inline.
   const itemHover = side !== null ? "hover:bg-panel2" : "hover:bg-panel";
@@ -183,7 +184,7 @@ function ModelPill({ slug }: { slug: string }) {
         <>
           <div className="fixed inset-0 z-40" onClick={() => { setOpen(false); setEffortOpen(false); setAdvisorOpen(false); }} />
           <div ref={menuRef} className="absolute bottom-full left-0 mb-2 z-50 w-72 squircle rounded-2xl border border-border bg-panel shadow-2xl shadow-black/50 p-1.5">
-            {MODEL_CHOICES.map((m) => (
+            {choices.map((m) => (
               <button
                 key={m.alias}
                 onPointerEnter={hoverModel}

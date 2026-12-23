@@ -17,10 +17,25 @@ export interface ModelChoice {
 
 export const MODEL_CHOICES: ModelChoice[] = [
   { alias: "fable", family: "fable", label: "Fable 5.2", desc: "For your toughest challenges", oneM: true, maxX: "3.5×", defEffort: "medium" },
-  { alias: "opus", family: "opus", label: "Opus 5.5", desc: "For complex tasks", oneM: true, maxX: "4×", defEffort: "medium" },
-  { alias: "sonnet", family: "sonnet", label: "Sonnet 5.5", desc: "Most efficient for everyday tasks", oneM: true, maxX: "5×", defEffort: "medium" },
+  { alias: "opus", family: "opus", label: "Opus 5.6", desc: "For complex tasks", oneM: true, maxX: "4×", defEffort: "medium" },
+  { alias: "sonnet", family: "sonnet", label: "Sonnet 5.6", desc: "Most efficient for everyday tasks", oneM: true, maxX: "5×", defEffort: "medium" },
   { alias: "haiku", family: "haiku", label: "Haiku 5.5", desc: "Fastest for quick answers", oneM: false, maxX: "8×", defEffort: "medium" },
 ];
+
+/** Picker entry as the CLI reports it (server `models` in /api/config). */
+export interface CatalogModel { alias: string; id: string; label: string; desc: string }
+
+// MODEL_CHOICES with the CLI's own names and descriptions laid over it. The static list
+// stays the fallback (and the source of oneM / maxX / defEffort, which the CLI doesn't report).
+let live: ModelChoice[] = MODEL_CHOICES;
+export function applyCatalog(list: CatalogModel[] | null | undefined): ModelChoice[] {
+  if (!list?.length) return live;
+  live = MODEL_CHOICES.map((m) => {
+    const c = list.find((x) => x.alias === m.alias);
+    return c ? { ...m, label: c.label || m.label, desc: c.desc || m.desc } : m;
+  });
+  return live;
+}
 
 /** CLI effort levels, in the order the picker shows them. `note` is the usage warning. */
 export const EFFORT_CHOICES = [
@@ -55,7 +70,7 @@ export function effortLabel(e: string | null | undefined): string | null {
 /** The effort row's warning, with the max multiplier of the model family when known. */
 export function effortNote(e: (typeof EFFORT_CHOICES)[number], fam: string | null): string | undefined {
   if (!("note" in e)) return undefined;
-  const x = MODEL_CHOICES.find((m) => m.family === fam)?.maxX;
+  const x = live.find((m) => m.family === fam)?.maxX;
   return x ? x + " or more usage" : e.note;
 }
 
@@ -72,5 +87,5 @@ export function modelLabelFor(src: string | null | undefined): string {
   if (!fam) return s ? s.replace(/^claude-/, "") : "Default";
   const v = s.match(/(?:fable|opus|sonnet|haiku)-(\d+)(?:-(\d))?/);
   if (v) return fam[0].toUpperCase() + fam.slice(1) + " " + v[1] + (v[2] ? "." + v[2] : "");
-  return MODEL_CHOICES.find((r) => r.family === fam)?.label || fam;
+  return live.find((r) => r.family === fam)?.label || fam;
 }

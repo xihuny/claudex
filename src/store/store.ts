@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { api } from "@/lib/api";
 import { isGuest } from "@/store/me";
 import type { Project, SessionMeta } from "@/types";
+import { MODEL_CHOICES, applyCatalog, type CatalogModel, type ModelChoice } from "@/lib/models";
 
 const ls = {
   get<T>(k: string, d: T): T { try { return JSON.parse(localStorage.getItem(k) || ""); } catch { return d; } },
@@ -28,6 +29,7 @@ interface State {
   activeSessionByProject: Record<string, string>; // base slug -> last-active session slug
   attention: string[];                          // base slugs that finished a turn while you were elsewhere
   defaultLaunch: string;
+  modelChoices: ModelChoice[];                  // picker list, names from the CLI once /api/config loads
   sidebarOpen: boolean;
   sidebarCollapsed: boolean;
   sidebarWidth: number;
@@ -63,6 +65,7 @@ export const useStore = create<State>((set, get) => ({
   activeSessionByProject: ls.get<Record<string, string>>("cx_activesess", {}),
   attention: [],   // ephemeral (per page load) - not persisted
   defaultLaunch: "claude",
+  modelChoices: MODEL_CHOICES,
   generalSessions: [],
   generalCap: 12,
   sidebarOpen: false,
@@ -92,8 +95,8 @@ export const useStore = create<State>((set, get) => ({
   },
   async loadConfig() {
     try {
-      const c = await api<{ defaultLaunch: string }>("GET", "/api/config");
-      set({ defaultLaunch: c.defaultLaunch ?? "claude" });
+      const c = await api<{ defaultLaunch: string; models: CatalogModel[] | null }>("GET", "/api/config");
+      set({ defaultLaunch: c.defaultLaunch ?? "claude", modelChoices: applyCatalog(c.models) });
     } catch {}
   },
   setActive(slug) {
